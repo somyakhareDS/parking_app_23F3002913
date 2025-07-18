@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2 class="mb-3">Welcome, {{ user.username }}!</h2>
+
+{% if user.is_admin %}
+    <p class="text-muted">You are logged in as <strong>Admin</strong>.</p>
+{% else %}
+    <p class="text-muted">You are logged in as <strong>User</strong>.</p>
+{% endif %}
+
+<a href="{{ url_for('logout') }}" class="btn btn-danger mt-3">Logout</a>
+{% endblock %}
