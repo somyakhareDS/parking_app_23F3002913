@@ -17,11 +17,18 @@ login_manager.init_app(app)
 login_manager.login_view = 'login'
 
 # User model
-class User(UserMixin, db.Model):
+from flask_login import UserMixin
+
+class User(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(150), unique=True)
-    password = db.Column(db.String(150))
+    username = db.Column(db.String(100), unique=True, nullable=False)
+    password = db.Column(db.String(200), nullable=False)
     is_admin = db.Column(db.Boolean, default=False)
+
+    @property
+    def is_active(self):
+        return True
+
 
 from flask_wtf import FlaskForm
 from wtforms import StringField, FloatField, IntegerField, SubmitField
@@ -51,12 +58,14 @@ class ParkingSpot(db.Model):
 
 class Booking(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    spot_id = db.Column(db.Integer, db.ForeignKey('parking_spot.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    spot_id = db.Column(db.Integer, db.ForeignKey('parking_spot.id'))
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    is_active = db.Column(db.Boolean, default=True)
 
     user = db.relationship('User', backref='bookings')
-    spot = db.relationship('ParkingSpot')
+    spot = db.relationship('ParkingSpot', backref='bookings')
+
 
 @app.context_processor
 def inject_pytz():
@@ -179,6 +188,17 @@ def book_spot(lot_id):
 def my_bookings():
     bookings = Booking.query.filter_by(user_id=current_user.id).order_by(Booking.timestamp.desc()).all()
     return render_template('my_bookings.html', bookings=bookings)
+
+@app.route('/admin/bookings')
+@login_required
+def admin_bookings():
+    if not current_user.is_admin:
+        flash('Access denied: Admins only.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    bookings = Booking.query.order_by(Booking.timestamp.desc()).all()
+    return render_template('admin_bookings.html', bookings=bookings)
+
 
 
 
