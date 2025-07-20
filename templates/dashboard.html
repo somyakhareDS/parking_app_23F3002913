@@ -5,9 +5,45 @@
 
 {% if user.is_admin %}
     <p class="text-muted">You are logged in as <strong>Admin</strong>.</p>
+
+    <a href="{{ url_for('create_lot') }}" class="btn btn-primary mb-3">+ Add New Parking Lot</a>
+
+    {% if lots %}
+        <h4>Parking Lots:</h4>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Address</th>
+                    <th>Pin Code</th>
+                    <th>Price/hr</th>
+                    <th>Total Spots</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lot in lots %}
+                    <tr>
+                        <td>{{ lot.name }}</td>
+                        <td>{{ lot.address }}</td>
+                        <td>{{ lot.pin_code }}</td>
+                        <td>₹{{ lot.price_per_hour }}</td>
+                        <td>{{ lot.max_spots }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No parking lots added yet.</p>
+    {% endif %}
 {% else %}
     <p class="text-muted">You are logged in as <strong>User</strong>.</p>
+
+    <a href="{{ url_for('view_lots') }}" class="btn btn-primary mt-2">View Parking Lots</a>
+    
+    <a href="{{ url_for('my_bookings') }}" class="btn btn-secondary mt-2">My Bookings</a>
+
 {% endif %}
+
 
 <a href="{{ url_for('logout') }}" class="btn btn-danger mt-3">Logout</a>
 {% endblock %}
