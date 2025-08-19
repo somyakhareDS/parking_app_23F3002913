@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h2>Create New Parking Lot</h2>
 <form method="POST">
     {{ form.hidden_tag() }}
 
@@ -11,6 +10,8 @@
     <div class="mb-3">{{ form.price_per_hour.label }} {{ form.price_per_hour(class="form-control") }}</div>
     <div class="mb-3">{{ form.max_spots.label }} {{ form.max_spots(class="form-control") }}</div>
 
-    {{ form.submit(class="btn btn-primary") }}
+    {{ form.submit(class="btn btn-success") }}
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary ms-2">Cancel</a>
 </form>
+
 {% endblock %}

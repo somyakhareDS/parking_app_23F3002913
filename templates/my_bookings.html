@@ -10,6 +10,7 @@
                 <th>Lot</th>
                 <th>Spot ID</th>
                 <th>Time</th>
+                <th>Action</th>
             </tr>
         </thead>
         <tbody>
@@ -17,9 +18,21 @@
             <tr>
                 <td>{{ b.spot.lot.name }}</td>
                 <td>{{ b.spot.id }}</td>
-                {% set aware_utc = b.timestamp.replace(tzinfo=pytz.utc) %}
-                {% set ist_time = aware_utc.astimezone(pytz.timezone('Asia/Kolkata')) %}
+                <td>
+                    {% set aware_utc = b.timestamp.replace(tzinfo=pytz.utc) %}
+                    {% set ist_time = aware_utc.astimezone(pytz.timezone('Asia/Kolkata')) %}
+                </td>
                 <td>{{ ist_time.strftime('%d %b %Y, %I:%M %p') }}</td>
+                {% if b.is_active %}
+                    <td>
+                        <form method="POST" action="{{ url_for('vacate_spot', booking_id=b.id) }}">
+                            <button class="btn btn-warning btn-sm" type="submit">Vacate</button>
+                        </form>
+                    </td>
+                    {% else %}
+                    <td><span class="text-muted">Vacated</span></td>
+                {% endif %}
+
             </tr>
             {% endfor %}
 
@@ -28,4 +41,6 @@
 {% else %}
     <p>You have no bookings yet.</p>
 {% endif %}
+<a href="{{ url_for('dashboard') }}" class="btn btn-secondary mt-4">Back to Dashboard</a>
+
 {% endblock %}

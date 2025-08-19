@@ -5,9 +5,14 @@
 
 {% if user.is_admin %}
     <p class="text-muted">You are logged in as <strong>Admin</strong>.</p>
-    <a href="{{ url_for('admin_bookings') }}" class="btn btn-secondary mt-2">View All Bookings</a>
-
-    <a href="{{ url_for('create_lot') }}" class="btn btn-primary mb-3">+ Add New Parking Lot</a>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{ url_for('admin_bookings') }}" class="btn btn-dark">View All Bookings</a>
+        <a href="{{ url_for('admin_lots') }}" class="btn btn-info">View All Lots & Spot Statuses</a>
+        <a href="{{ url_for('create_lot') }}" class="btn btn-primary">+ Add New Parking Lot</a>
+        <a href="{{ url_for('view_users') }}" class="btn btn-outline-primary">View Registered Users</a>
+        <a href="{{ url_for('admin_summary') }}" class="btn btn-outline-info">View Summary Charts</a>
+    </div>
+    
 
     {% if lots %}
         <h4>Parking Lots:</h4>

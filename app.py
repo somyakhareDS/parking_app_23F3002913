@@ -29,7 +29,6 @@ class User(db.Model, UserMixin):
     def is_active(self):
         return True
 
-
 from flask_wtf import FlaskForm
 from wtforms import StringField, FloatField, IntegerField, SubmitField
 from wtforms.validators import DataRequired
@@ -44,17 +43,22 @@ class ParkingLotForm(FlaskForm):
 
 class ParkingLot(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), nullable=False)
-    address = db.Column(db.String(200), nullable=False)
-    pin_code = db.Column(db.String(10), nullable=False)
-    price_per_hour = db.Column(db.Float, nullable=False)
-    max_spots = db.Column(db.Integer, nullable=False)
-    spots = db.relationship('ParkingSpot', backref='lot', lazy=True)
+    name = db.Column(db.String(100))
+    address = db.Column(db.String(200))
+    pin_code = db.Column(db.String(10))
+    price_per_hour = db.Column(db.Integer)
+    max_spots = db.Column(db.Integer)
+    
+    spots = db.relationship('ParkingSpot', back_populates='lot', cascade='all, delete-orphan')
+
 
 class ParkingSpot(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     lot_id = db.Column(db.Integer, db.ForeignKey('parking_lot.id'), nullable=False)
-    status = db.Column(db.String(1), default='A')  # A = Available, O = Occupied
+    is_occupied = db.Column(db.Boolean, default=False)
+
+    lot = db.relationship('ParkingLot', back_populates='spots')
+    bookings = db.relationship('Booking', back_populates='spot')
 
 class Booking(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -64,7 +68,7 @@ class Booking(db.Model):
     is_active = db.Column(db.Boolean, default=True)
 
     user = db.relationship('User', backref='bookings')
-    spot = db.relationship('ParkingSpot', backref='bookings')
+    spot = db.relationship('ParkingSpot', back_populates='bookings')
 
 
 @app.context_processor
@@ -152,7 +156,7 @@ def create_lot():
 
         # Create parking spots for this lot
         for _ in range(lot.max_spots):
-            spot = ParkingSpot(lot_id=lot.id, status='A')
+            spot = ParkingSpot(lot_id=lot.id, is_occupied=False)
             db.session.add(spot)
 
         db.session.commit()
@@ -165,23 +169,26 @@ def create_lot():
 @login_required
 def book_spot(lot_id):
     lot = ParkingLot.query.get_or_404(lot_id)
-    available_spot = ParkingSpot.query.filter_by(lot_id=lot.id, status='A').first()
 
-    if not available_spot:
-        flash('No available spots in this lot.', 'warning')
+    # Find first available spot
+    spot = ParkingSpot.query.filter_by(lot_id=lot.id, is_occupied=False).first()
+    if not spot:
+        flash('No available spots in this lot.', 'danger')
         return redirect(url_for('view_lots'))
 
-    # Mark spot as occupied
-    available_spot.status = 'O'
+    # Mark the spot as occupied
+    spot.is_occupied = True
+    db.session.add(spot)
+
+    # Create booking
+    booking = Booking(user_id=current_user.id, spot_id=spot.id, timestamp=datetime.utcnow(), is_active=True)
+    db.session.add(booking)
     db.session.commit()
 
-    # Create a booking record
-    new_booking = Booking(user_id=current_user.id, spot_id=available_spot.id)
-    db.session.add(new_booking)
-    db.session.commit()
-
-    flash(f'Booking confirmed! Spot ID: {available_spot.id} at {lot.name}', 'success')
+    flash('Spot booked successfully!', 'success')
     return redirect(url_for('dashboard'))
+
+
 
 @app.route('/my_bookings')
 @login_required
@@ -193,11 +200,131 @@ def my_bookings():
 @login_required
 def admin_bookings():
     if not current_user.is_admin:
-        flash('Access denied: Admins only.', 'danger')
         return redirect(url_for('dashboard'))
 
     bookings = Booking.query.order_by(Booking.timestamp.desc()).all()
     return render_template('admin_bookings.html', bookings=bookings)
+
+
+from sqlalchemy.orm import joinedload
+
+@app.route('/admin/lots')
+@login_required
+def admin_lots():
+    if not current_user.is_admin:
+        return redirect(url_for('dashboard'))
+
+    lots = ParkingLot.query.options(joinedload(ParkingLot.spots)).all()
+    return render_template('admin_lots.html', lots=lots)
+
+
+@app.route('/vacate/<int:booking_id>', methods=['POST'])
+@login_required
+def vacate_spot(booking_id):
+    booking = Booking.query.get_or_404(booking_id)
+
+    # Ensure only the user who booked it can vacate it
+    if booking.user_id != current_user.id:
+        flash("Unauthorized action.", "danger")
+        return redirect(url_for('my_bookings'))
+
+    if booking.is_active:
+        booking.is_active = False
+        booking.spot.is_occupied = False
+        db.session.commit()
+        flash("Spot vacated successfully.", "success")
+    else:
+        flash("Booking is already inactive.", "info")
+
+    return redirect(url_for('my_bookings'))
+
+@app.route('/admin/edit_lot/<int:lot_id>', methods=['GET', 'POST'])
+@login_required
+def edit_lot(lot_id):
+    if not current_user.is_admin:
+        flash("Access denied.", "danger")
+        return redirect(url_for('dashboard'))
+
+    lot = ParkingLot.query.get_or_404(lot_id)
+
+    # Check if any spot is occupied
+    if any(spot.is_occupied for spot in lot.spots):
+        flash("Cannot edit lot: some spots are currently occupied.", "warning")
+        return redirect(url_for('admin_lots'))
+
+    form = ParkingLotForm(obj=lot)
+
+    if form.validate_on_submit():
+        lot.name = form.name.data
+        lot.address = form.address.data
+        lot.pin_code = form.pin_code.data
+        lot.price_per_hour = form.price_per_hour.data
+        # We're not updating max_spots to keep logic simple
+        db.session.commit()
+        flash("Lot updated successfully.", "success")
+        return redirect(url_for('admin_lots'))
+
+    return render_template('create_lot.html', form=form, edit_mode=True)
+
+@app.route('/admin/delete_lot/<int:lot_id>', methods=['POST'])
+@login_required
+def delete_lot(lot_id):
+    if not current_user.is_admin:
+        flash("Access denied.", "danger")
+        return redirect(url_for('dashboard'))
+
+    lot = ParkingLot.query.get_or_404(lot_id)
+
+    if any(spot.is_occupied for spot in lot.spots):
+        flash("Cannot delete lot: some spots are currently occupied.", "warning")
+        return redirect(url_for('admin_lots'))
+
+    db.session.delete(lot)
+    db.session.commit()
+    flash("Lot deleted successfully.", "success")
+    return redirect(url_for('admin_lots'))
+
+@app.route('/admin/users')
+@login_required
+def view_users():
+    if not current_user.is_admin:
+        flash("Access denied.", "danger")
+        return redirect(url_for('dashboard'))
+    
+    users = User.query.filter_by(is_admin=False).all()
+    return render_template('view_users.html', users=users)
+
+from sqlalchemy import func
+
+@app.route('/admin/summary')
+@login_required
+def admin_summary():
+    if not current_user.is_admin:
+        flash("Access denied.", "danger")
+        return redirect(url_for('dashboard'))
+
+    # Booking count per lot
+    booking_data = (
+        db.session.query(ParkingLot.name, func.count(Booking.id))
+        .join(ParkingSpot, ParkingLot.spots)
+        .join(Booking, ParkingSpot.bookings)
+        .group_by(ParkingLot.name)
+        .all()
+    )
+
+    # Currently occupied spots per lot
+    occupancy_data = (
+        db.session.query(ParkingLot.name, func.count(ParkingSpot.id))
+        .join(ParkingSpot)
+        .filter(ParkingSpot.is_occupied == True)
+        .group_by(ParkingLot.name)
+        .all()
+    )
+
+    return render_template('admin_summary.html',
+                           booking_data=booking_data,
+                           occupancy_data=occupancy_data)
+
 
 
 

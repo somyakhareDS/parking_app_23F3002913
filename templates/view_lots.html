@@ -22,10 +22,11 @@
                     <td>{{ lot.address }}</td>
                     <td>{{ lot.pin_code }}</td>
                     <td>₹{{ lot.price_per_hour }}</td>
-                    <td>{{ lot.spots | selectattr('status', 'equalto', 'A') | list | length }}</td>
+                    <td>{{ lot.spots | rejectattr('is_occupied') | list | length }}</td>
                     <td>
                         <a href="{{ url_for('book_spot', lot_id=lot.id) }}" class="btn btn-success btn-sm">Book</a>
                     </td>
+                    
                 </tr>
             {% endfor %}
         </tbody>
@@ -33,4 +34,5 @@
 {% else %}
     <p>No lots available.</p>
 {% endif %}
+<a href="{{ url_for('dashboard') }}" class="btn btn-secondary mt-4">Back to Dashboard</a>
 {% endblock %}

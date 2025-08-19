@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Parking Usage Summary</h2>
+
+<h4 class="mt-4">Total Bookings per Lot</h4>
+{% if booking_data %}
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Parking Lot</th>
+            <th>Number of Bookings</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for name, count in booking_data %}
+        <tr>
+            <td>{{ name }}</td>
+            <td>{{ count }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No bookings found.</p>
+{% endif %}
+
+<h4 class="mt-5">Currently Occupied Spots per Lot</h4>
+{% if occupancy_data %}
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Parking Lot</th>
+            <th>Occupied Spots</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for name, count in occupancy_data %}
+        <tr>
+            <td>{{ name }}</td>
+            <td>{{ count }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No occupied spots currently.</p>
+{% endif %}
+
+<a href="{{ url_for('dashboard') }}" class="btn btn-secondary mt-4">Back to Dashboard</a>
+{% endblock %}
